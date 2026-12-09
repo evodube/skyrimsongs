@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SkyrimSongs VERSION 0.5.15 LANGUAGES CXX)
+project(SkyrimSongs VERSION 0.5.16 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
