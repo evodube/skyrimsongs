@@ -1,4 +1,4 @@
-SkyrimSongs 0.5.14
+SkyrimSongs 0.5.15
 =================
 
 Play the lute and flute for real, anywhere in Skyrim, with your keyboard or a USB MIDI keyboard. Whoever is in
