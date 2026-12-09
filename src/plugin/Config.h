@@ -18,7 +18,7 @@ namespace Config
 		float reverb = 0.16f;
 		int   latencyMs = 0;              // play along: added to your timing if notes register late on your setup
 		float speed = 1.0f;               // songs: how fast they play (0.5 - 2.0; 1 = as written)
-		float uiScale = 1.0f;
+		float uiScale = 0.7f;             // the interface's size (1 = full size at 1080p)
 		bool  showKeyboard = true;        // the key guide at the bottom of the screen
 		int   songSort = 0;               // the songbook: 0 name, 1 length, 2 notes, 3 most played, 4 newest
 		std::string language;             // "" the game's (sLanguage); or e.g. RUSSIAN: SkyrimSongs_RUSSIAN.txt in Interface\\Translations

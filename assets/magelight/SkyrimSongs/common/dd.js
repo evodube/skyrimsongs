@@ -23,12 +23,18 @@
 		// laid out at its real size with CSS zoom (sharp text), or a transform where the engine has no zoom
 		// (box: the size the page needs, in stage px: the zoom is kept small enough for it to fit the window)
 		fit(stage, scale, box) {
+			// (a view not sized yet - a page painted before it's shown - would be zoomed to nothing, then jump)
+			if (!(window.innerWidth > 0 && window.innerHeight > 0)) return stage._ddK || 1;
+			const key = window.innerWidth + "x" + window.innerHeight + "@" + scale;
+			if (stage._ddKey === key) return stage._ddK;
 			let k = Math.max(0.6, window.innerHeight / 1080) * (scale > 0 ? scale : 1);
 			if (box) k = Math.min(k, (window.innerWidth * 0.98) / box.w, (window.innerHeight * 0.98) / box.h);
 			stage.style.width = window.innerWidth / k + "px";
 			stage.style.height = window.innerHeight / k + "px";
 			if (ZOOM) { stage.style.zoom = k; stage.style.transform = ""; }
 			else { stage.style.zoom = ""; stage.style.transformOrigin = "0 0"; stage.style.transform = "scale(" + k + ")"; }
+			stage._ddKey = key;
+			stage._ddK = k;
 			return k;
 		},
 		send(ch, obj) {

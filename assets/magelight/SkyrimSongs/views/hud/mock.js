@@ -25,7 +25,7 @@
 			noise: "", score: act === "along" ? "86%   streak 12" : "", length: 151, paused: false, speed: 1,
 			keyboard: true, base, pad, octave: 0, octaveText: "", help,
 			hidden: q.get("hide") === "1", hiddenAt: now() - 1, hiddenText: "Interface hidden  ·  Backspace to show it", book: false,
-			scale: +(q.get("scale") || 1), reg: ["low", "mid", "high"],
+			scale: +(q.get("scale") || 0.7), reg: ["low", "mid", "high"],
 			feed: [
 				["You take out your lute.", "ink", now() - 6],
 				["Hulda: \"Now that's a tune to drink to!\"", "good", now() - 4.5],

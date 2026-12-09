@@ -35,7 +35,7 @@
 		refit: q.get("college") === "1" ? { label: "Have the College refit your lute (masterwork): 1500 septims (members' price)", can: true } : null,
 		sort: 0, songs: q.get("empty") === "1" ? [] : songs, speed: 1, volume: 0.9, hideHud: false, auto: q.get("auto") === "1", paused: false,
 		putAway: "Put the lute away", midi: "No MIDI keyboard found (plug it in before you take out your instrument).",
-		hotkey: 43, x: 0.5, y: 0.45, scale: +(q.get("scale") || 1), pad: false,
+		hotkey: 43, x: 0.5, y: 0.45, scale: +(q.get("scale") || 0.7), pad: false,
 	};
 	window.ssMockBook = function () {
 		document.body.style.background = "#2a2620 radial-gradient(ellipse at 50% 30%, #6b5a44 0%, #3a3127 45%, #14110d 100%)";

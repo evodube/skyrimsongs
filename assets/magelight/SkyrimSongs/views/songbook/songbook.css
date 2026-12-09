@@ -5,9 +5,9 @@ body::before { content: ""; position: fixed; inset: 0; background: radial-gradie
 body.open::before { opacity: 1; }
 #book {
 	position: absolute; width: 940px; height: 800px; display: flex; flex-direction: column; padding: 20px 30px 18px;
-	opacity: 0; transform: translateY(10px); transition: opacity 0.22s, transform 0.28s;
+	opacity: 0; transition: opacity 0.2s;
 }
-body.open #book { opacity: 1; transform: none; }
+body.open #book { opacity: 1; }
 
 /* the head: the title (drag it to move the book; double-click it to put it back in the middle) */
 #top { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 10px; cursor: move;
