@@ -1,6 +1,7 @@
 // SkyrimSongs - play the lute and flute in Skyrim.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Config.h"
+#include "Hub.h"
 
 namespace Config
 {
@@ -61,6 +62,7 @@ namespace Config
 
 	void Save()
 	{
+		Hub::KeyChanged();  // (Hearthhub's settings show the hotkey)
 		const auto& v = g_values;
 		auto put = [](const char* a_section, const char* a_key, const std::string& a_value) {
 			::WritePrivateProfileStringA(a_section, a_key, a_value.c_str(), kPath);

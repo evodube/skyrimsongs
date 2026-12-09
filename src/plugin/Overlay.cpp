@@ -125,7 +125,7 @@ namespace Overlay
 					// the controller's hotkey: all its buttons held, this the last of them pressed. That press (and
 					// its release) is kept from the game, so it doesn't open the favourites or the like
 					const std::uint32_t want = ParsePadButtons(Config::Get().padHotkey), bit = PadBit(code);
-					if (want && (want & bit) && (g_padButtons.load() & want) == want) {
+					if (want && (want & bit) && (g_padButtons.load() & want) == want && Performance::HotkeyEnabled()) {
 						g_padDrop |= bit;
 						spdlog::info("Controller hotkey pressed ({})", Config::Get().padHotkey);
 						Performance::OnPadHotkey();

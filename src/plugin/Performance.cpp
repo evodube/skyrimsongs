@@ -100,6 +100,7 @@ namespace Performance
 		std::recursive_mutex g_mtx;
 		bool                 g_playing = false;
 		std::atomic<bool>    g_wantStart{ false };
+		std::atomic<bool>    g_hotkeyOn{ true };  // false while Hearthhub's launcher has the hotkey (it then only puts the instrument away)
 		Act                  g_act = Act::Free;
 		Instrument           g_inst = Instrument::Lute;
 		Instrument           g_lastInst = Instrument::Lute;
@@ -2752,6 +2753,26 @@ namespace Performance
 		SafeTick();
 	}
 
+	void SetHotkeyEnabled(bool a_on)
+	{
+		if (g_hotkeyOn.exchange(a_on) != a_on) {
+			spdlog::info("Hotkey {}", a_on ? "takes out the instrument again" : "handed to Hearthhub (it still puts the instrument away)");
+		}
+	}
+
+	bool HotkeyEnabled() { return g_hotkeyOn; }
+
+	void StartFromLauncher()
+	{
+		g_wantStart = true;  // (as the hotkey: the next frame takes the instrument out, or says why it can't)
+	}
+
+	void PutAway()
+	{
+		std::lock_guard lk(g_mtx);
+		Stop("Hearthhub");
+	}
+
 	void OnPadHotkey()
 	{
 		g_padUsed = true;
@@ -2799,7 +2820,7 @@ namespace Performance
 
 	void OnHotkey(int a_scan)
 	{
-		if (IsHotkey(a_scan)) {
+		if (IsHotkey(a_scan) && g_hotkeyOn) {
 			spdlog::info("Hotkey pressed (0x{:X})", a_scan);
 			g_wantStart = true;
 		}

@@ -30,6 +30,9 @@ Status: in play since 0.1 on SE 1.5.97.
   the play-along lanes and the help line switch to the controller's buttons as soon as you play a note on it. In
   the songbook the left stick moves the pointer, A clicks, the D-pad scrolls and B goes back. The sticks still
   move the camera while you play.
+- **Hearthhub** (optional, [evodube/hearthhub](https://github.com/evodube/hearthhub)): with it installed, *Take out
+  your instrument* joins its launcher (one key for all of evodube's menus) and **\\** and the controller hotkey stop
+  taking the instrument out (they still put it away) until Skyrim Songs is unticked in Hearthhub's settings.
 - **A MIDI keyboard:** every MIDI input Windows knows is opened while you play (and closed after), with velocity,
   the sustain pedal and all-notes-off. Its notes sound straight from the driver's thread, not on the next frame.
 - **The songbook** (**Tab**, **Esc** to close): switch instrument, go back to free play, or pick a song: every `.mid` in

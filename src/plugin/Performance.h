@@ -16,6 +16,12 @@ namespace Performance
 	void OnPad(int a_code, bool a_down); // a controller button while you play (not in the songbook)
 	void OnKey(int a_scan, bool a_down); // any key while you play
 
+	// Hearthhub (Hub.cpp)
+	void SetHotkeyEnabled(bool a_on);    // any thread: false while Hearthhub's launcher has the hotkey (keyboard and controller)
+	bool HotkeyEnabled();
+	void StartFromLauncher();            // main thread: take the instrument out, as the hotkey does
+	void PutAway();                      // main thread: stop playing
+
 	// the overlay (Present)
 	void SetupUi(float a_screenH);
 	void DrawUi();

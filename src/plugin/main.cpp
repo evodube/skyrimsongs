@@ -14,6 +14,7 @@
 
 #include "Audio.h"
 #include "Config.h"
+#include "Hub.h"
 #include "Lang.h"
 #include "Menu.h"
 #include "Overlay.h"
@@ -235,6 +236,9 @@ namespace
 	void OnMessage(SKSE::MessagingInterface::Message* a_msg)
 	{
 		switch (a_msg->type) {
+		case SKSE::MessagingInterface::kPostLoad:
+			Hub::Register();  // Hearthhub's launcher, if it's installed (every plugin is loaded by now)
+			break;
 		case SKSE::MessagingInterface::kDataLoaded:
 			Lang::Load();      // the game's language is known by now; the menu's names and the fonts follow it
 			Menu::Register();
