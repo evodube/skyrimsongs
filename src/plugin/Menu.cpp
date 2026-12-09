@@ -6,6 +6,7 @@
 #include "Audio.h"
 #include "Config.h"
 #include "Lang.h"
+#include "WebUi.h"
 
 #include "../music/Keymap.h"
 
@@ -205,6 +206,10 @@ namespace Menu
 			}
 			Hint(T("MenuSpeedHint", "How fast songs play: 100% is as written."));
 			UI::SeparatorText(T("MenuHeadScreen", "Screen"));
+			if (WebUi::HasHost()) {
+				Changed(UI::Checkbox(TL("MenuMagelight", "Magelight interface").c_str(), &v.magelight));
+				Hint(T("MenuMagelightHint", "Magelight UI is installed: the songbook and what's on screen while you play are its pages. Off: the classic ones."));
+			}
 			Changed(UI::Checkbox(TL("MenuKeyGuide", "Show the key guide").c_str(), &v.showKeyboard));
 			Changed(UI::Checkbox(TL("MenuHideHud", "Hide the interface while playing").c_str(), &v.hideHud));
 			Hint(T("MenuHideHudHint", "Nothing on screen while you play, for immersion. Backspace while playing toggles it."));

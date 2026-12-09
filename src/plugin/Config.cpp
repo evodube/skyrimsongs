@@ -82,6 +82,7 @@ namespace Config
 		put("Play", "ShowKeyboard", b(v.showKeyboard));
 		put("Play", "HideHud", b(v.hideHud));
 		put("Display", "UpscalerFix", b(v.upscalerFix));
+		put("Display", "Magelight", b(v.magelight));
 		put("Play", "SongSort", std::to_string(v.songSort));
 		put("Play", "SongbookX", fmt::format("{:.3f}", v.bookX));
 		put("Play", "SongbookY", fmt::format("{:.3f}", v.bookY));
@@ -114,6 +115,7 @@ namespace Config
 		v.showKeyboard = Bool("Play", "ShowKeyboard", v.showKeyboard);
 		v.hideHud = Bool("Play", "HideHud", v.hideHud);
 		v.upscalerFix = Bool("Display", "UpscalerFix", v.upscalerFix);
+		v.magelight = Bool("Display", "Magelight", v.magelight);
 		v.language = Str("Display", "Language", "");
 		v.songSort = std::clamp(Int("Play", "SongSort", v.songSort), 0, 4);
 		v.bookX = std::clamp(Float("Play", "SongbookX", v.bookX), 0.0f, 1.0f);

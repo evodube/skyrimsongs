@@ -142,6 +142,10 @@ jobs:
           Copy-Item assets/download/README.txt "$p/SkyrimSongs/"
           New-Item -ItemType Directory -Force -Path "$out/Data/Interface/Translations" | Out-Null
           Copy-Item assets/translations/* "$out/Data/Interface/Translations/"
+          # the Magelight UI pages (used when Magelight UI is installed): the HUD, the songbook, and their fonts
+          Copy-Item -Recurse assets/magelight "$out/Data/Magelight"
+          New-Item -ItemType Directory -Force -Path "$out/Data/Magelight/SkyrimSongs/fonts" | Out-Null
+          foreach ($f in "BarlowCondensed-Light.ttf","BarlowCondensed-Regular.ttf","BarlowCondensed-Medium.ttf","BarlowCondensed-SemiBold.ttf","OFL-barlowcondensed.txt") { Copy-Item "assets/fonts/$f" "$out/Data/Magelight/SkyrimSongs/fonts/" }
           Get-ChildItem -Recurse $out | Format-Table FullName, Length
 
       - name: Publish package to dist branch

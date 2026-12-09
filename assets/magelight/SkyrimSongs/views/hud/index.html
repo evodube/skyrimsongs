@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skyrim Songs</title>
+<!-- Skyrim Songs - play the lute and flute in Skyrim. GPL-3.0 (LICENSE.txt).
+     What's on screen while you play, drawn by Magelight UI over the game (a click-through view). SkyrimSongs.dll sends
+     window.ssHud(json) when it changes, window.ssLive(json) every frame (the clock, the song's time, what's sounding)
+     and window.ssChart(json) with a song's sheet music (src/plugin/Performance.cpp, WebFrame). -->
+<link rel="stylesheet" href="../../common/dd.css">
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+<div id="stage">
+	<div id="hud">
+		<div id="feed"></div>
+		<div id="panel" class="dd-page">
+			<header id="head">
+				<div class="who"><span id="inst"></span><i class="dot"></i><span id="what"></span><span id="fame" class="dd-chip"></span></div>
+				<div class="room">
+					<div class="mood"><span id="moodText"></span><span class="dd-bar"><b id="moodBar"></b></span></div>
+					<div id="purse"></div>
+				</div>
+			</header>
+			<section id="mid">
+				<div id="judge"></div>
+				<div id="noise"></div>
+				<div id="along"><div class="atop"><span id="score"></span></div><div class="lanes"><canvas id="lanes"></canvas><span id="count"></span></div></div>
+				<div id="auto"><span class="dd-bar"><b id="songBar" class="red"></b></span><span id="songTime"></span></div>
+			</section>
+			<canvas id="guide"></canvas>
+			<footer id="help"></footer>
+		</div>
+		<div id="hidden" class="dd-toast"></div>
+	</div>
+</div>
+<script src="../../common/dd.js"></script>
+<script src="mock.js"></script>
+<script src="hud.js"></script>
+</body>
+</html>

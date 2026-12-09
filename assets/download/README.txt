@@ -12,6 +12,11 @@ Requirements: SKSE64 and Address Library for SKSE Plugins, both for your game ve
   - GOG 1.6.1179: the GOG builds of SKSE64 and Address Library
 Not Skyrim VR, and not Legendary Edition (Oldrim). No plugin (.esp) needed.
 
+Optional: Magelight UI (1.5.0 or newer). With it, the songbook and what's on screen while you play are its pages,
+in the Dear Diary look (a dark page in a bronze frame, warm text): the songbook gets a real cursor, and on a
+controller the D-pad or left stick moves a selection, A picks and B goes back to playing. Without it (or with
+[Display] Magelight = 0 in the INI) the classic interface, as before.
+
 How to play
   - Carry a lute or a flute (the game's own, the Bards College quest ones too; RequireInstrument = 0 in the INI
     lets you play without one). Press \ to take it out (change the key in game: SKSE Menu Framework >
@@ -27,7 +32,7 @@ How to play
     D-pad Down Left Up Right and A X Y B are C D E F G A B C; hold LT for the octave below, RT for the octave
     above, LB for the sharp. Back opens the songbook, RB pauses a song, RS hides the interface, Start stops.
   - A MIDI keyboard plugged in before you take out your instrument just works (velocity and the sustain pedal too).
-  - Tab opens the songbook (Esc closes it): switch instrument, or pick a song and press Play: it plays itself on
+  - Tab opens the songbook (Tab or Esc closes it): switch instrument, or pick a song and press Play: it plays itself on
     your instrument, perfectly, with no input (the cheat). Esc stops a song; Esc again puts the instrument away.
   - Your MIDI files: put .mid files in Data\SKSE\Plugins\SkyrimSongs\Songs.
 

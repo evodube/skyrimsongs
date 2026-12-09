@@ -19,6 +19,7 @@
 #include "Menu.h"
 #include "Overlay.h"
 #include "Performance.h"
+#include "WebUi.h"
 
 // One DLL for every version: CommonLibSSE-NG built for SE and AE, every game address taken from Address Library by
 // ID, and the plugin declared version-independent (add_commonlibsse_plugin ... USE_ADDRESS_LIBRARY), so it loads on
@@ -242,6 +243,7 @@ namespace
 		case SKSE::MessagingInterface::kDataLoaded:
 			Lang::Load();      // the game's language is known by now; the menu's names and the fonts follow it
 			Menu::Register();
+			WebUi::Startup();  // Magelight UI's pages, if it's installed (it wants its mods registered by kDataLoaded at the latest)
 			Performance::OnDataLoaded();
 			{
 				const bool frame = SafeInstallFrameHook();

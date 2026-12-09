@@ -7,6 +7,12 @@ Put your own MIDI files in a folder and let them play themselves (the cheat).
 
 Status: in play since 0.1 on SE 1.5.97.
 
+Optional: **[Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303)** (1.5.0 or newer). With it, the
+songbook and what's on screen while you play are its HTML pages (`Data\Magelight\SkyrimSongs`), in the Dear Diary look
+the other menus use: near-black pages in a thin bronze frame with bracket corners, warm text in Barlow Condensed,
+labels in capitals, the chosen thing in dark red. Without it, or with `[Display] Magelight = 0` (also on the SKSE
+Menu Framework page), the classic ImGui interface, as before.
+
 ## Playing
 
 - **Take it out:** carry a lute or a flute (the vanilla items, anything sharing their models such as Finn's Lute,
@@ -37,6 +43,10 @@ Status: in play since 0.1 on SE 1.5.97.
   the sustain pedal and all-notes-off. Its notes sound straight from the driver's thread, not on the next frame.
 - **The songbook** (**Tab**, **Esc** to close): switch instrument, go back to free play, or pick a song: every `.mid` in
   `Data\SKSE\Plugins\SkyrimSongs\Songs` and nothing else (a Greensleeves arrangement ships there).
+  With Magelight UI it's Magelight's page (its UI mode: the game's cursor, the game going on behind it): just type
+  to search, Tab or the hotkey closes it too, drag the title or any empty spot to move it (double-click the title
+  to put it back), and on a controller the D-pad or left stick moves a selection between its controls, A picks
+  and B goes back to playing.
   - **Play:** the whole song plays itself on your instrument, perfectly, with no input, at the **Song speed** set
     in the songbook (50-200%, also changes a song already playing) (the note keys rest until
     it ends or Esc stops it); the crowd hears a great bard. Otherwise it's free play.
@@ -114,7 +124,10 @@ For developers: text goes in the code as `T("Key", "English")` (`TF` with values
   The synth streams through its own XAudio2 voice (8 ms blocks, four queued); songs are scheduled on the audio
   thread, and the play-along clock is the voice's played-sample count, so the sheet music, the judging and what
   you hear agree. Input comes from the same hook on the game's input dispatch as SkyrimYacht's; ImGui draws over
-  a Present hook.
+  a Present hook. With Magelight UI, `WebUi` makes its two pages instead (`assets/magelight/SkyrimSongs/views`:
+  `hud`, a click-through view, and `songbook`, which takes Magelight's UI mode); `Performance` sends them its
+  state as JSON (`ssHud` when it changes, `ssLive` every frame, `ssChart` once a song, `ssBook`) and takes the
+  songbook's clicks back. Both pages open in a browser on sample data (their `mock.js`).
 - No plugin (.esp) and no new assets beyond fonts.
 
 ## Building
@@ -122,4 +135,5 @@ For developers: text goes in the code as `T("Key", "English")` (`TF` with values
 GitHub Actions builds on every push: the tests on Linux, the DLL on Windows (logs to the `ci-logs` branch, the
 package to `dist`).
 
-Fonts: Barlow Condensed and IM Fell English, SIL Open Font License. GPL-3.0.
+Fonts: Barlow Condensed and IM Fell English, SIL Open Font License. Magelight UI's API header (`extern/magelight`): MIT.
+GPL-3.0.

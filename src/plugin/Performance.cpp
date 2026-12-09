@@ -8,6 +8,8 @@
 #include "Config.h"
 #include "MidiIn.h"
 #include "Overlay.h"
+#include "WebUi.h"
+#include "JsonOut.h"
 
 #include "../music/Crowd.h"
 #include "../music/Judge.h"
@@ -1811,6 +1813,7 @@ namespace Performance
 			MuteMusic(false);
 			g_lastInst = g_inst;
 			Overlay::SetMode(Overlay::Mode::Closed);
+			WebUi::CloseBook();
 			if (g_earned > 0) {
 				Hud(TF("HudEarned", "You earned {0} septims playing the {1}.", g_earned, InstWord(g_inst)));
 			}
@@ -2271,6 +2274,138 @@ namespace Performance
 			}
 		}
 
+		// ------------------------------------------------------------------------------------------ the songbook's doings
+		// (the same for the classic songbook and the Magelight one)
+		void SwapTo(Instrument a_inst)
+		{
+			if (g_inst == a_inst || !g_owns[a_inst == Instrument::Lute ? 0 : 1]) {
+				return;
+			}
+			ReleaseAllKeys();
+			BackToFree();
+			SetInst(a_inst);
+			g_lastInst = a_inst;
+			// put the old instrument away properly (the put-away animation is what takes it out of the hands;
+			// starting the new idle before it finished left both instruments held), then take out the new one
+			if (g_animOn) {
+				EnsureAnim();  // the old one goes away first, then the new one comes out (AnimTick)
+			}
+			ApplyCrowdSettings();
+			Say(TF("SaySwap", "You put away the {0} and take out the {1}.", InstWord(a_inst == Instrument::Lute ? Instrument::Flute : Instrument::Lute), InstWord(a_inst)),
+				kDim);
+		}
+
+		// the Bards College's luthier refits instruments (in the College only)
+		struct RefitOffer
+		{
+			bool        show = false;
+			int         k = 0;      // 0 the lute, 1 the flute
+			int         next = 0;   // 1 fine, 2 masterwork
+			bool        gift = false;
+			int         price = 0;
+			int         have = 0;   // your gold
+			std::string label;
+		};
+		RefitOffer RefitNow()
+		{
+			RefitOffer o;
+			const int  k = g_inst == Instrument::Lute ? 0 : 1;
+			if (!AtTheCollege() || g_refit[k] >= 2 || g_tierNow[k] >= 2) {
+				return o;
+			}
+			o.show = true;
+			o.k = k;
+			o.next = g_refit[k] + 1;
+			o.gift = o.next == 1 && (k == 0 ? g_college.lute : g_college.flute);  // thanks for bringing hers back
+			o.price = o.gift ? 0 : static_cast<int>((o.next == 1 ? kRefitFine : kRefitMaster) * (g_college.member ? 0.75 : 1.0));
+			o.have = GoldOf(Player());
+			o.label = o.gift ? (k == 0 ? T("RefitGiftLute", "Inge will refit your lute (fine) for free, for bringing hers back") :
+			                             T("RefitGiftFlute", "Pantea will refit your flute (fine) for free, for bringing hers back")) :
+			          g_college.member ?
+			                   TF("RefitMember", "Have the College refit your {0} ({1}): {2} septims (members' price)", InstWord(g_inst),
+								   o.next == 1 ? T("TierFine", "fine") : T("TierMasterwork", "masterwork"), o.price) :
+			                   TF("Refit", "Have the College refit your {0} ({1}): {2} septims", InstWord(g_inst),
+								   o.next == 1 ? T("TierFine", "fine") : T("TierMasterwork", "masterwork"), o.price);
+			return o;
+		}
+
+		void DoRefit()
+		{
+			const RefitOffer o = RefitNow();
+			if (!o.show || o.have < o.price) {
+				return;
+			}
+			if (auto* p = Player(); p && g_gold) {
+				if (o.price > 0) {
+					p->RemoveItem(g_gold, o.price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+				}
+				g_refit[o.k] = o.next;
+				ApplyCrowdSettings();
+				Say(o.next == 1 ? TF("SayRefitFine", "The College's luthier refits your {}. It's a fine one now.", InstWord(g_inst)) :
+				                  TF("SayRefitMaster", "The College's luthier refits your {}. It's a masterwork now.", InstWord(g_inst)),
+					kGoldCol);
+				spdlog::info("Refit the {} to tier {} for {} septims", InstName(g_inst), o.next, o.price);
+			}
+		}
+
+		void ToggleFavourite(const std::string& a_title)
+		{
+			if (!g_favourites.erase(a_title)) {
+				g_favourites.insert(a_title);
+			}
+		}
+
+		// the songs in the songbook's order (favourites first, then the sort chosen); a_search: only those it matches
+		std::vector<const Entry*> SortedSongs(bool a_search)
+		{
+			std::vector<const Entry*> list;
+			for (const auto& e : g_files) {
+				if (!a_search || Matches(e.song.title)) {
+					list.push_back(&e);
+				}
+			}
+			const int sort = Config::Get().songSort;
+			auto      plays = [](const Entry* a_e) { auto it = g_plays.find(a_e->song.title); return it == g_plays.end() ? 0 : it->second; };
+			std::stable_sort(list.begin(), list.end(), [&](const Entry* a, const Entry* b) {
+				const bool fa = g_favourites.contains(a->song.title), fb = g_favourites.contains(b->song.title);
+				if (fa != fb) {
+					return fa;  // favourites first
+				}
+				switch (sort) {
+				case 1:
+					return a->song.length < b->song.length;
+				case 2:
+					return a->song.all.size() < b->song.all.size();
+				case 3:
+					return plays(a) > plays(b);
+				case 4:
+					return a->mtime > b->mtime;
+				default:
+					return _stricmp(a->song.title.c_str(), b->song.title.c_str()) < 0;
+				}
+			});
+			return list;
+		}
+
+		// open the songbook: the Magelight page if it's there, else the classic one
+		void OpenBook()
+		{
+			ReleaseAllKeys();
+			LoadSongs();
+			RefreshOwned();
+			Overlay::SetMode(Overlay::Mode::Book);
+			if (WebUi::BookOn()) {
+				WebUi::OpenBook();  // (refused: the classic one, as the mode is Book already)
+			}
+		}
+
+		// back to playing from the songbook
+		void LeaveBook()
+		{
+			Overlay::SetMode(Overlay::Mode::Playing);
+			WebUi::CloseBook();
+		}
+
 		void SongRow(const Entry& a_e, int a_id)
 		{
 			const float s = g_ui;
@@ -2283,11 +2418,7 @@ namespace Performance
 				const float  r = 8.0f * s;
 				const ImVec2 at = ImGui::GetCursorScreenPos() + ImVec2(r + 2.0f * s, r + 4.0f * s);
 				if (ImGui::InvisibleButton("##fav", ImVec2(2.0f * r + 4.0f * s, 2.0f * r + 8.0f * s))) {
-					if (fav) {
-						g_favourites.erase(a_e.song.title);
-					} else {
-						g_favourites.insert(a_e.song.title);
-					}
+					ToggleFavourite(a_e.song.title);
 				}
 				const bool hov = ImGui::IsItemHovered();
 				ImVec2     pts[10];
@@ -2350,7 +2481,7 @@ namespace Performance
 			ImGui::TableNextColumn();
 			if (const std::string play = TL("BookPlay", "Play"); ImGui::Button(play.c_str(), BW(play, 90.0f * s))) {
 				StartAuto(a_e.song);
-				Overlay::SetMode(Overlay::Mode::Playing);
+				LeaveBook();
 			}
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("%s", T("BookPlayTip", "The song plays itself on your instrument, every note of it, perfectly.\nThe crowd won't know."));
@@ -2413,18 +2544,7 @@ namespace Performance
 				}
 				const std::string instLabel = std::string(music::InstrumentName(inst)) + (inst == Instrument::Lute ? "##lute" : "##flute");
 				if (ImGui::Button(instLabel.c_str(), BW(instLabel, 100.0f * s)) && !on) {
-					ReleaseAllKeys();
-					BackToFree();
-					SetInst(inst);
-					g_lastInst = inst;
-					// put the old instrument away properly (the put-away animation is what takes it out of the hands;
-					// starting the new idle before it finished left both instruments held), then take out the new one
-					if (g_animOn) {
-						EnsureAnim();  // the old one goes away first, then the new one comes out (AnimTick)
-					}
-					ApplyCrowdSettings();
-					Say(TF("SaySwap", "You put away the {0} and take out the {1}.", InstWord(inst == Instrument::Lute ? Instrument::Flute : Instrument::Lute), InstWord(inst)),
-						kDim);
+					SwapTo(inst);
 				}
 				if (on) {
 					ImGui::PopStyleColor();
@@ -2437,7 +2557,7 @@ namespace Performance
 			ImGui::SameLine(0.0f, 30.0f * s);
 			if (const std::string freeL = TL("BookFreePlay", "Free play"); ImGui::Button(freeL.c_str(), BW(freeL, 110.0f * s))) {
 				BackToFree();
-				Overlay::SetMode(Overlay::Mode::Playing);
+				LeaveBook();
 			}
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("%s", T("BookFreePlayTip", "Play whatever you like. The room judges your rhythm, key and melody."));
@@ -2489,39 +2609,15 @@ namespace Performance
 					}
 				}
 				// the Bards College's luthier refits instruments
-				if (AtTheCollege()) {
-					const int k = g_inst == Instrument::Lute ? 0 : 1;
-					if (g_refit[k] < 2 && t < 2) {
-						const int  next = g_refit[k] + 1;
-						const bool gift = next == 1 && (k == 0 ? g_college.lute : g_college.flute);  // thanks for bringing hers back
-						const int  price = gift ? 0 : static_cast<int>((next == 1 ? kRefitFine : kRefitMaster) * (g_college.member ? 0.75 : 1.0));
-						const int  have = GoldOf(Player());
-						ImGui::BeginDisabled(have < price);
-						const std::string label = gift ? (k == 0 ? T("RefitGiftLute", "Inge will refit your lute (fine) for free, for bringing hers back") :
-						                                           T("RefitGiftFlute", "Pantea will refit your flute (fine) for free, for bringing hers back")) :
-						                          g_college.member ?
-						                                 TF("RefitMember", "Have the College refit your {0} ({1}): {2} septims (members' price)", InstWord(g_inst),
-															 next == 1 ? T("TierFine", "fine") : T("TierMasterwork", "masterwork"), price) :
-						                                 TF("Refit", "Have the College refit your {0} ({1}): {2} septims", InstWord(g_inst),
-															 next == 1 ? T("TierFine", "fine") : T("TierMasterwork", "masterwork"), price);
-						if (ImGui::Button(label.c_str())) {
-							if (auto* p = Player(); p && g_gold) {
-								if (price > 0) {
-									p->RemoveItem(g_gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-								}
-								g_refit[k] = next;
-								ApplyCrowdSettings();
-								Say(next == 1 ? TF("SayRefitFine", "The College's luthier refits your {}. It's a fine one now.", InstWord(g_inst)) :
-								                TF("SayRefitMaster", "The College's luthier refits your {}. It's a masterwork now.", InstWord(g_inst)),
-									kGoldCol);
-								spdlog::info("Refit the {} to tier {} for {} septims", InstName(g_inst), next, price);
-							}
-						}
-						ImGui::EndDisabled();
-						if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-							ImGui::SetTooltip("%s", have < price ? T("RefitCantAfford", "You can't afford it.") :
-							                         T("RefitTip", "A finer instrument rings fuller and sweeter, and rooms tip more for it and forgive more."));
-						}
+				if (const RefitOffer o = RefitNow(); o.show) {
+					ImGui::BeginDisabled(o.have < o.price);
+					if (ImGui::Button(o.label.c_str())) {
+						DoRefit();
+					}
+					ImGui::EndDisabled();
+					if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+						ImGui::SetTooltip("%s", o.have < o.price ? T("RefitCantAfford", "You can't afford it.") :
+						                         T("RefitTip", "A finer instrument rings fuller and sweeter, and rooms tip more for it and forgive more."));
 					}
 				}
 			}
@@ -2557,34 +2653,7 @@ namespace Performance
 					Config::Save();
 				}
 			}
-			std::vector<const Entry*> list;
-			for (const auto& e : g_files) {
-				if (Matches(e.song.title)) {
-					list.push_back(&e);
-				}
-			}
-			{
-				const int sort = Config::Get().songSort;
-				auto      plays = [](const Entry* a_e) { auto it = g_plays.find(a_e->song.title); return it == g_plays.end() ? 0 : it->second; };
-				std::stable_sort(list.begin(), list.end(), [&](const Entry* a, const Entry* b) {
-					const bool fa = g_favourites.contains(a->song.title), fb = g_favourites.contains(b->song.title);
-					if (fa != fb) {
-						return fa;  // favourites first
-					}
-					switch (sort) {
-					case 1:
-						return a->song.length < b->song.length;
-					case 2:
-						return a->song.all.size() < b->song.all.size();
-					case 3:
-						return plays(a) > plays(b);
-					case 4:
-						return a->mtime > b->mtime;
-					default:
-						return _stricmp(a->song.title.c_str(), b->song.title.c_str()) < 0;
-					}
-				});
-			}
+			const std::vector<const Entry*> list = SortedSongs(true);
 			ImGui::BeginChild("##songs", ImVec2(0, -footer), true);
 			if (ImGui::BeginTable("##list", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
 				ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 26.0f * s);
@@ -2642,7 +2711,7 @@ namespace Performance
 			}
 			ImGui::Spacing();
 			if (const std::string back = TL("BookBack", "Back to playing"); ImGui::Button(back.c_str(), BW(back, 160.0f * s))) {
-				Overlay::SetMode(Overlay::Mode::Playing);
+				LeaveBook();
 			}
 			if (g_act == Act::Auto) {
 				ImGui::SameLine();
@@ -2663,6 +2732,401 @@ namespace Performance
 			ImGui::TextDisabled("  %s", g_padUsed ? T("BookPadHelp", "Left stick: pointer  ·  A: click  ·  D-pad: scroll  ·  B: back to playing") :
 			                                        T("BookEscBack", "Esc: back to playing"));
 			ImGui::End();
+		}
+		// ------------------------------------------------------------------------------------------ the Magelight pages
+		// Its HUD page and its songbook page (WebUi) in place of DrawHud and DrawBook: they're sent what those draw, as
+		// JSON, and the songbook's clicks come back as actions. Times are Now()'s seconds; the pages count on from them.
+		using JsonOut::Json;
+
+		const char* FeedKind(ImU32 a_c) { return a_c == kGoldCol ? "gold" : a_c == kGreen ? "good" : a_c == kRed ? "bad" : a_c == kDim ? "dim" : "ink"; }
+		double      Two(double a_v) { return std::round(a_v * 100.0) / 100.0; }  // (so the state only changes when it shows)
+
+		// the keys' help as key and what it does (the page draws the keys as keys)
+		void HelpJson(Json& a_j)
+		{
+			const bool paused = Audio::SongPaused();
+			std::vector<std::pair<std::string, const char*>> help;
+			if (g_padUsed) {
+				if (g_act == Act::Auto) {
+					help = { { "RB", paused ? T("HelpCarryOn", "carry on") : T("HelpPause", "pause") }, { "Back", T("HelpSongbook", "songbook") },
+						{ "RS", T("HelpHide", "hide") }, { "Start", T("HelpStopSong", "stop the song") } };
+				} else {
+					help = { { "D-pad  A X Y B", T("HelpPlay", "play") }, { "LT / RT", T("HelpOctaveDownUp", "an octave down / up") },
+						{ "LB", T("HelpSharp", "the sharp") }, { "Back", T("HelpSongbook", "songbook") }, { "RS", T("HelpHide", "hide") },
+						{ "Start", g_act == Act::Free ? T("HelpPutAway", "put away") : T("HelpStopSong", "stop the song") } };
+				}
+			} else if (g_act == Act::Auto) {
+				help = { { "P", paused ? T("HelpCarryOn", "carry on") : T("HelpPause", "pause") }, { "Tab", T("HelpSongbook", "songbook") },
+					{ "Backspace", T("HelpHide", "hide") }, { "Esc", T("HelpStopSong", "stop the song") } };
+			} else {
+				help = { { "Z-M  A-J  Q-I", T("HelpPlay", "play") }, { "Shift", T("HelpSharps", "black keys") }, { "Up / Down", T("HelpOctave", "octave") },
+					{ "Tab", T("HelpSongbook", "songbook") }, { "Backspace", T("HelpHide", "hide") },
+					{ "Esc", g_act == Act::Free ? T("HelpPutAway", "put away") : T("HelpStopSong", "stop the song") } };
+			}
+			a_j.K("help").Arr();
+			for (const auto& [key, what] : help) {
+				a_j.Arr().S(key).S(what).EndArr();
+			}
+			a_j.EndArr();
+		}
+
+		// what's on screen while you play: sent when it changes
+		std::string HudJson()
+		{
+			const auto&  cfg = Config::Get();
+			const double now = Now();
+			const int    tier = g_tierNow[g_inst == Instrument::Lute ? 0 : 1];
+			Json         j;
+			j.Obj();
+			j.KS("act", g_act == Act::Free ? "free" : g_act == Act::Along ? "along" : "auto").KS("inst", g_inst == Instrument::Lute ? "lute" : "flute");
+			j.KS("instName", InstLabel(g_inst, tier)).KB("legend", tier >= 3);
+			j.KS("what", g_act == Act::Free ? std::string(T("HeadFreePlay", "Free play")) :
+			             g_act == Act::Along ? TF("HeadAlong", "Playing along: {}", g_song.title) :
+			             Audio::SongPaused() ? TF("HeadPaused", "Paused: {}", g_song.title) :
+			                                   TF("HeadPlaying", "Playing: {}", g_song.title));
+			j.KS("fame", g_town ? TF("HeadFame", "{0}: {1}", g_townName, FameWord(FameIn(g_town))) : std::string());
+			const double mood = g_crowd.Mood();
+			j.KI("listeners", static_cast<long long>(g_crowd.Size())).KF("mood", Two(mood));
+			j.KS("moodText", g_crowd.Size() == 0 ? std::string(T("NobodyListening", "Nobody's listening")) :
+			                                       TF("Listening", "{0} · {1} listening", music::Crowd::MoodWord(mood), g_crowd.Size()));
+			j.KS("septims", TF("Septims", "{} septims", g_earned));
+			// free play: what the room hears in it
+			{
+				const auto& b = g_breakdown;
+				const bool  silent = g_free.Silent(now);
+				const std::pair<const char*, double> parts[] = { { T("JudgeRhythm", "Rhythm"), b.rhythm }, { T("JudgeMelody", "Melody"), b.melody },
+					{ T("JudgeKey", "Key"), b.key }, { T("JudgePhrasing", "Phrasing"), b.stability }, { T("JudgeHarmony", "Harmony"), b.harmony },
+					{ T("JudgeIdeas", "Ideas"), b.ideas } };
+				j.K("judge").Arr();
+				for (const auto& [name, v] : parts) {
+					j.Arr().S(name).F(silent ? 0.0 : Two(std::clamp(v, 0.0, 1.0))).EndArr();
+				}
+				j.EndArr();
+				j.KS("noise", g_act == Act::Free && b.spam < 1.0 && !silent ? T("SoundsLikeNoise", "sounds like noise") : "");
+			}
+			if (g_act == Act::Along) {
+				j.KS("score", TF("AlongScore", "{0:.0f}%   streak {1}", g_chart.Score() * 100.0, g_chart.Streak()));
+			}
+			j.KF("length", g_song.length).KB("paused", Audio::SongPaused()).KF("speed", cfg.speed);
+			j.KB("keyboard", cfg.showKeyboard).KI("base", Base()).KB("pad", g_padUsed.load()).KI("octave", g_octave);
+			j.KS("octaveText", g_octave ? TF("KeysOctave", "(octave {:+d})", g_octave) : std::string());
+			HelpJson(j);
+			j.KB("hidden", cfg.hideHud).KF("hiddenAt", g_hudToggled).KS("hiddenText", T("HudHidden", "Interface hidden  ·  Backspace to show it"));
+			j.KB("book", Overlay::GetMode() == Overlay::Mode::Book).KF("scale", cfg.uiScale);
+			// the flute's registers, by name (on a controller the page shows its triggers)
+			j.K("reg").Arr().S(T("RegisterLow", "low")).S(T("RegisterMid", "mid")).S(T("RegisterHigh", "high")).EndArr();
+			// what the room says
+			j.K("feed").Arr();
+			for (const auto& f : g_feed) {
+				j.Arr().S(f.text).S(FeedKind(f.color)).F(f.t).EndArr();
+			}
+			j.EndArr();
+			j.EndObj();
+			return std::move(j.out);
+		}
+
+		// what moves every frame: the clock, the song's time, what's sounding, and the sheet music's judged notes
+		std::string LiveJson(const std::string* a_states)
+		{
+			const double now = Now();
+			const double songT = g_act == Act::Free ? 0.0 : Audio::SongTime();
+			Json         j;
+			j.Obj().KF("n", now).KF("t", songT).KF("r", g_act == Act::Free || Audio::SongPaused() ? 0.0 : Config::Get().speed);
+			j.K("lit").Arr();
+			for (const auto& [pitch, t] : g_lit) {
+				if (now - t < 0.6) {
+					j.Arr().I(pitch).F(t).EndArr();
+				}
+			}
+			if (g_act == Act::Auto) {  // the song's own notes, as they sound
+				for (const auto& n : g_song.all) {
+					if (n.start > songT) {
+						break;
+					}
+					if (songT - n.start < 0.6) {
+						j.Arr().I(n.pitch).F(now - (songT - n.start)).EndArr();
+					}
+				}
+			}
+			j.EndArr();
+			if (a_states) {
+				j.KS("st", *a_states);
+			}
+			j.EndObj();
+			return std::move(j.out);
+		}
+
+		// the sheet music to play along with: sent once a song
+		std::string ChartJson(std::size_t a_id)
+		{
+			Json j;
+			j.Obj().KS("id", std::to_string(a_id)).K("notes").Arr();
+			for (const auto& n : g_chart.Chart()) {
+				j.Arr().I(n.pitch).F(n.start).F(n.dur).EndArr();
+			}
+			j.EndArr().EndObj();
+			return std::move(j.out);
+		}
+
+		std::string ChartStates()
+		{
+			std::string st;
+			const auto  n = g_chart.Chart().size();
+			st.reserve(n);
+			for (std::size_t i = 0; i < n; ++i) {
+				const auto v = g_chart.StateOf(i);
+				st += v == music::ChartJudge::State::Perfect ? 'p' : v == music::ChartJudge::State::Good ? 'g' : v == music::ChartJudge::State::Missed ? 'm' : '.';
+			}
+			return st;
+		}
+
+		// the songbook
+		std::string BookJson()
+		{
+			const auto& cfg = Config::Get();
+			Json        j;
+			j.Obj();
+			// its words
+			j.K("txt").Obj();
+			j.KS("title", T("BookTitle", "Songbook")).KS("instrument", T("BookInstrument", "Instrument")).KS("freePlay", T("BookFreePlay", "Free play"));
+			j.KS("freePlayTip", T("BookFreePlayTip", "Play whatever you like. The room judges your rhythm, key and melody."));
+			j.KS("dontHave", T("BookDontHave", "You don't have one")).KS("search", T("BookSearch", "Type to search...")).KS("clear", T("BookClear", "Clear"));
+			j.KS("sortBy", T("BookSortBy", "Sort by")).KS("song", T("ColSong", "Song")).KS("length", T("ColLength", "Length")).KS("notes", T("ColNotes", "Notes"));
+			j.KS("played", T("ColPlayed", "Played")).KS("play", T("BookPlay", "Play"));
+			j.KS("playTip", T("BookPlayTip", "The song plays itself on your instrument, every note of it, perfectly.\nThe crowd won't know."));
+			j.KS("favOn", T("FavOn", "A favourite (click to unmark)")).KS("favOff", T("FavOff", "Mark as a favourite: favourites come first"));
+			j.KS("ownSongs", T("BookOwnSongs", "Your own songs: put MIDI files (.mid) in Data\\SKSE\\Plugins\\SkyrimSongs\\Songs and open the songbook again."));
+			j.KS("noMatch", T("BookNoMatch", "No song matches \"{}\"."));
+			j.KS("speed", T("BookSpeed", "Song speed")).KS("speedTip", T("BookSpeedTip", "How fast songs play (100% = as written). Changes a song that's playing, too."));
+			j.KS("volume", T("BookVolume", "Volume")).KS("hideHud", T("BookHideHud", "Hide the interface while playing (Backspace)"));
+			j.KS("back", T("BookBack", "Back to playing")).KS("pause", T("BookPause", "Pause (P)")).KS("carryOn", T("BookCarryOn", "Carry on (P)"));
+			j.KS("moveTip", T("BookMoveTip", "Drag any empty spot to move the songbook.\nDouble-click here to put it back in the middle."));
+			j.KS("escBack", T("BookEscBack", "Esc: back to playing")).KS("headSongs", T("BookHeadSongs", "Songs")).KS("headSettings", T("BookHeadSettings", "Settings"));
+			j.KS("padBack", T("BookPadBack", "back to playing")).KS("padPick", T("BookPadPick", "pick"));
+			j.KS("cantAfford", T("RefitCantAfford", "You can't afford it."));
+			j.KS("refitTip", T("RefitTip", "A finer instrument rings fuller and sweeter, and rooms tip more for it and forgive more."));
+			j.K("sorts").Arr().S(T("SortName", "Name")).S(T("SortLength", "Length")).S(T("SortNotes", "Notes")).S(T("SortPlayed", "Most played")).S(T("SortNewest", "Newest")).EndArr();
+			j.EndObj();
+			// the instrument: yours, how fine it is, and your name here and at the College
+			j.KI("inst", g_inst == Instrument::Lute ? 0 : 1);
+			j.K("insts").Arr();
+			for (auto inst : { Instrument::Lute, Instrument::Flute }) {
+				j.Obj().KS("name", music::InstrumentName(inst)).KB("owned", g_owns[inst == Instrument::Lute ? 0 : 1]).EndObj();
+			}
+			j.EndArr();
+			{
+				const int t = g_tierNow[g_inst == Instrument::Lute ? 0 : 1];
+				j.K("tier").Obj();
+				if (t >= 3) {
+					j.KS("text", TF("BookPlayingLegend", "You're playing {}", InstLabel(g_inst, t))).KB("legend", true);
+					j.KS("tip", g_inst == Instrument::Lute ? T("BookFinnsLuteTip", "Finn's own eight-course lute, the first ever made. Rooms hear the difference.") :
+					                                         T("BookPanteasFluteTip", "Pantea's own flute. It sings like no other."));
+				} else {
+					j.KS("text", TF("BookYourInstrument", "Your {0}: {1}", InstWord(g_inst),
+									 t >= 2 ? T("TierMasterwork", "masterwork") : t == 1 ? T("TierFine", "fine") : T("TierCommon", "common")))
+						.KB("legend", false);
+				}
+				j.EndObj();
+			}
+			if (g_town) {
+				j.K("fame").Obj().KS("text", TF("HeadFame", "{0}: {1}", g_townName, FameWord(FameIn(g_town))));
+				j.KS("tip", T("BookFameTip", "Your name here. Please a room and word gets around: newcomers come warmer, tip more and forgive more.\n"
+				                             "Empty one (or get thrown out) and it goes the other way. It fades as the days pass."));
+				j.EndObj();
+			}
+			{
+				j.K("rank").Obj();
+				if (g_college.member) {
+					const Rank        r = RankNow();
+					const std::string next = r.next ? (r.level == 3 && g_collegeShows < 5 ?
+					                                          TF("BookNextRankNotices", "Towards the next rank: {0} / {1} (and five College notices)", r.score, r.next) :
+					                                          TF("BookNextRank", "Towards the next rank: {0} / {1}", r.score, r.next)) :
+					                                  std::string(T("BookTopRank", "The highest rank there is."));
+					const std::string returned = g_college.Returned() > 0 ?
+					                                 "\n" + TF("BookReturned", "You brought back {} of the College's lost instruments: word of it follows you.", g_college.Returned()) :
+					                                 std::string();
+					j.KS("text", TF("BookRank", "{} of the College", r.name)).KB("member", true);
+					j.KS("tip", std::string(T("BookMemberTip", "A member of the Bards College: rooms take you more seriously (warmer welcome, better tips), innkeepers give you longer\n"
+					                                           "before they lose patience, and the College's luthier gives you the members' price. Each rank above Apprentice pays better.\n"
+					                                           "Ranks come from the College's notices, towns that admire you, songs that are yours somewhere, and nights played.")) +
+					                returned + "\n\n" + next);
+				} else {
+					j.KS("text", T("BookNotMember", "Not of the College")).KB("member", false);
+					j.KS("tip", T("BookNotMemberTip", "Join the Bards College in Solitude (Tending the Flames) and rooms take you more seriously."));
+				}
+				j.EndObj();
+			}
+			if (const RefitOffer o = RefitNow(); o.show) {
+				j.K("refit").Obj().KS("label", o.label).KB("can", o.have >= o.price).EndObj();
+			}
+			// the songs, in the book's order (the page does the search)
+			const std::string yours = g_town ? SignatureIn(g_town) : std::string();
+			const auto*       sig = g_town && g_signature.contains(g_town) ? &g_signature.at(g_town) : nullptr;
+			j.KI("sort", std::clamp(cfg.songSort, 0, 4)).K("songs").Arr();
+			for (const auto* e : SortedSongs(false)) {
+				const auto& sg = e->song;
+				j.Obj().KS("title", sg.title).KB("fav", g_favourites.contains(sg.title));
+				if (!e->error.empty()) {
+					j.KS("err", e->error);
+				} else {
+					const int secs = static_cast<int>(sg.length);
+					j.KS("len", fmt::format("{}:{:02d}", secs / 60, secs % 60)).KI("stars", sg.difficulty).KI("count", static_cast<long long>(sg.all.size()));
+				}
+				const auto played = g_plays.find(sg.title);
+				j.KI("played", played == g_plays.end() ? 0 : played->second);
+				if (!yours.empty() && yours == sg.title) {
+					j.KS("sig", TF("BookYourSongIn", "- your song in {}", g_townName));
+				} else if (sig) {
+					if (auto it = sig->find(sg.title); it != sig->end() && it->second > 0) {
+						j.KS("sigTip", it->second == 1 ? TF("BookGoneDownOne", "Gone down well here {0} time ({1} makes it your song in {2})", it->second, kSignatureAt, g_townName) :
+						                                 TF("BookGoneDown", "Gone down well here {0} times ({1} makes it your song in {2})", it->second, kSignatureAt, g_townName));
+					}
+				}
+				j.EndObj();
+			}
+			j.EndArr();
+			// settings and leaving
+			j.KF("speed", cfg.speed).KF("volume", Two(cfg.volume)).KB("hideHud", cfg.hideHud);
+			j.KB("auto", g_act == Act::Auto).KB("paused", Audio::SongPaused());
+			j.KS("putAway", TF("BookPutAway", "Put the {} away", InstWord(g_inst)));
+			if (g_midiCount > 0) {
+				std::string names;
+				for (const auto& n : g_midiNames) {
+					names += (names.empty() ? "" : ", ") + n;
+				}
+				j.KS("midi", TF("BookMidi", "MIDI keyboard: {}", names));
+			} else {
+				j.KS("midi", T("BookNoMidi", "No MIDI keyboard found (plug it in before you take out your instrument)."));
+			}
+			j.KI("hotkey", cfg.hotkey).KF("x", cfg.bookX).KF("y", cfg.bookY).KF("scale", cfg.uiScale).KB("pad", g_padUsed.load());
+			j.EndObj();
+			return std::move(j.out);
+		}
+
+		// what the songbook page asked for
+		void BookAction(const WebUi::Action& a_a)
+		{
+			const std::string k = WebUi::Text(a_a, "k");
+			const double      v = WebUi::Num(a_a, "v");
+			auto&             cfg = Config::Edit();
+			if (k == "fav") {
+				ToggleFavourite(WebUi::Text(a_a, "t"));
+			} else if (k == "play") {
+				const std::string title = WebUi::Text(a_a, "t");
+				for (const auto& e : g_files) {
+					if (e.song.title == title && e.error.empty()) {
+						StartAuto(e.song);
+						LeaveBook();
+						break;
+					}
+				}
+			} else if (k == "inst") {
+				SwapTo(v >= 1.0 ? Instrument::Flute : Instrument::Lute);
+			} else if (k == "free") {
+				BackToFree();
+				LeaveBook();
+			} else if (k == "refit") {
+				DoRefit();
+			} else if (k == "sort") {
+				cfg.songSort = std::clamp(static_cast<int>(v), 0, 4);
+				Config::Save();
+			} else if (k == "speed") {
+				cfg.speed = static_cast<float>(std::clamp(std::round(v * 20.0) / 20.0, 0.5, 2.0));  // in steps of 5%
+				Audio::SetSongSpeed(cfg.speed);
+			} else if (k == "volume") {
+				cfg.volume = static_cast<float>(std::clamp(v, 0.0, 2.0));
+				Audio::SetVolume(cfg.volume);
+			} else if (k == "hideHud") {
+				cfg.hideHud = v != 0.0;
+				Config::Save();
+			} else if (k == "pause") {
+				if (g_act == Act::Auto) {
+					const bool paused = Audio::SongPaused();
+					Audio::PauseSong(!paused);
+					if (paused) {
+						EnsureAnim();
+					}
+				}
+			} else if (k == "putAway") {
+				Stop("put away from the songbook");
+			} else if (k == "move") {
+				cfg.bookX = static_cast<float>(std::clamp(WebUi::Num(a_a, "x"), 0.0, 1.0));
+				cfg.bookY = static_cast<float>(std::clamp(WebUi::Num(a_a, "y"), 0.0, 1.0));
+				Config::Save();
+			} else {
+				spdlog::warn("Songbook page: unknown action {}", k);
+			}
+		}
+
+		void WebFrame()
+		{
+			for (const auto& a : WebUi::TakeActions()) {
+				if (g_playing) {
+					BookAction(a);
+				}
+			}
+			WebUi::Tick();
+			const bool hud = g_playing && WebUi::HudOn();
+			WebUi::ShowHud(hud);
+			static std::size_t s_hud = 0, s_chart = 0, s_book = 0;
+			static double      s_hudAt = -1.0, s_bookAt = -1.0;
+			static std::string s_states;
+			const double       now = Now();
+			if (hud) {
+				if (WebUi::TakeHudResend()) {
+					s_hud = s_chart = 0;
+					s_hudAt = -1.0;
+					s_states.clear();
+				}
+				const std::string json = HudJson();
+				if (const auto h = std::hash<std::string>{}(json); h != s_hud && now - s_hudAt >= 0.05) {
+					WebUi::SendHud("ssHud", json);
+					s_hud = h;
+					s_hudAt = now;
+				}
+				const bool along = g_act == Act::Along;
+				if (along) {
+					const std::size_t id = std::hash<std::string>{}(g_song.title) ^ (g_chart.Chart().size() * 2654435761u) ^ static_cast<std::size_t>(g_songShift + 64);
+					if (id != s_chart) {
+						WebUi::SendHud("ssChart", ChartJson(id));
+						s_chart = id;
+						s_states.clear();
+					}
+				} else {
+					s_chart = 0;
+				}
+				// (nothing moves while the interface is hidden and its note has gone)
+				if (!Config::Get().hideHud || now - g_hudToggled < 3.5) {
+					std::string st = along ? ChartStates() : std::string();
+					const bool  changed = along && st != s_states;
+					WebUi::SendHud("ssLive", LiveJson(changed ? &st : nullptr));
+					if (changed) {
+						s_states = std::move(st);
+					}
+				}
+			}
+			if (g_playing && WebUi::BookWanted()) {
+				if (WebUi::TakeBookResend()) {
+					s_book = 0;
+					s_bookAt = -1.0;
+				}
+				if (now - s_bookAt >= 0.2) {
+					s_bookAt = now;
+					const std::string json = BookJson();
+					if (const auto h = std::hash<std::string>{}(json); h != s_book) {
+						WebUi::SendBook("ssBook", json);
+						s_book = h;
+					}
+				}
+			}
+		}
+
+		void SafeWeb()
+		{
+			__try {
+				WebFrame();
+			} __except (Overlay::SehFilter(GetExceptionInformation(), "Magelight pages")) {
+			}
 		}
 	}
 
@@ -2751,6 +3215,7 @@ namespace Performance
 	{
 		std::lock_guard lk(g_mtx);
 		SafeTick();
+		SafeWeb();  // the Magelight pages (when they're the interface)
 	}
 
 	void SetHotkeyEnabled(bool a_on)
@@ -2846,7 +3311,7 @@ namespace Performance
 				return;
 			}
 			if (a_scan == 0x01 || IsHotkey(a_scan)) {  // Esc or the hotkey closes the songbook
-				Overlay::SetMode(Overlay::Mode::Playing);
+				LeaveBook();
 			} else if (a_scan == 0x0E) {  // Backspace: the search
 				if (!g_search.empty()) {
 					g_search.pop_back();
@@ -2908,10 +3373,7 @@ namespace Performance
 			}
 			break;
 		case 0x0F:  // Tab: the songbook
-			ReleaseAllKeys();
-			LoadSongs();
-			RefreshOwned();
-			Overlay::SetMode(Overlay::Mode::Book);
+			OpenBook();
 			break;
 		case 0xC8:  // Up
 			if (g_octave < 2) {
@@ -3080,7 +3542,9 @@ namespace Performance
 		if (!g_playing) {
 			return;
 		}
-		if (!Config::Get().hideHud) {
+		if (WebUi::HudOn()) {
+			// Magelight's HUD page shows it
+		} else if (!Config::Get().hideHud) {
 			DrawHud();
 		} else if (const double age = Now() - g_hudToggled; age < 3.0 && Overlay::GetMode() == Overlay::Mode::Playing) {
 			// a moment's word that it's hidden, then nothing
@@ -3089,8 +3553,8 @@ namespace Performance
 			const float a = static_cast<float>(age < 2.0 ? 1.0 : 3.0 - age);
 			Text(ImGui::GetBackgroundDrawList(), F.sm, { sw * 0.5f, sh - 40.0f * g_ui }, Fade(kDim, a), T("HudHidden", "Interface hidden  ·  Backspace to show it"), 0.5f);
 		}
-		if (Overlay::GetMode() == Overlay::Mode::Book) {
-			DrawBook();
+		if (Overlay::GetMode() == Overlay::Mode::Book && !WebUi::BookWanted()) {
+			DrawBook();  // (the Magelight songbook draws itself)
 		}
 	}
 

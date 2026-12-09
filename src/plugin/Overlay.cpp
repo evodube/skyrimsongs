@@ -4,6 +4,7 @@
 
 #include "Config.h"
 #include "Performance.h"
+#include "WebUi.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui.h>
@@ -79,8 +80,22 @@ namespace Overlay
 				return;
 			}
 			const Mode mode = g_mode.load();
+			// the Magelight songbook (open or opening): its page has the keys, the mouse and the pad, not the instrument
+			const bool webBook = mode == Mode::Book && WebUi::BookWanted();
 			for (auto* e = *a_event; e; e = e->next) {
 				const auto type = e->GetEventType();
+				if (webBook) {
+					if (auto* b = e->AsButtonEvent(); b && e->GetDevice() == RE::INPUT_DEVICE::kGamepad && (b->IsDown() || b->IsUp())) {
+						const auto bit = PadBit(static_cast<int>(b->GetIDCode()));
+						if (b->IsDown()) {
+							g_padButtons |= bit;
+						} else {
+							g_padButtons &= ~bit;
+							g_padDrop &= ~bit;
+						}
+					}
+					continue;
+				}
 				if (mode == Mode::Book && type == RE::INPUT_EVENT_TYPE::kMouseMove) {
 					auto*       mm = static_cast<RE::MouseMoveEvent*>(e);
 					g_mx = std::clamp(g_mx.load() + static_cast<float>(mm->mouseInputX), 0.0f, g_screenW.load() - 1.0f);
@@ -213,6 +228,10 @@ namespace Overlay
 				SafeHandleInput(a_events);
 			}
 			const Mode mode = g_mode.load();
+			if (mode == Mode::Book && WebUi::BookLive()) {
+				g_origDispatch(a_dispatcher, a_events);  // the Magelight songbook holds UI mode: the input is its
+				return;
+			}
 			if (mode == Mode::Book) {
 				static RE::InputEvent* s_none[1] = { nullptr };
 				s_none[0] = nullptr;
@@ -528,6 +547,10 @@ namespace Overlay
 			g_screenH = static_cast<float>(desc.BufferDesc.Height);
 		}
 		if (g_mode.load() == Mode::Closed) {
+			return;
+		}
+		// Magelight draws the HUD, and the songbook too when it's open: nothing for ImGui to draw
+		if (const Mode m = g_mode.load(); WebUi::HudOn() && (m != Mode::Book || WebUi::BookWanted())) {
 			return;
 		}
 		if (!g_imguiReady && !g_imguiFailed) {
