@@ -21,12 +21,16 @@ add_commonlibsse_plugin(${PROJECT_NAME}
     USE_ADDRESS_LIBRARY
     SOURCES src/plugin/main.cpp src/plugin/Config.cpp src/plugin/Overlay.cpp src/plugin/Audio.cpp src/plugin/MidiIn.cpp
             src/plugin/Performance.cpp src/plugin/Menu.cpp src/plugin/InstrumentHud.cpp src/plugin/Lang.cpp src/plugin/Hub.cpp
-            src/plugin/WebUi.cpp ${MUSIC_SOURCES})
+            src/plugin/WebUi.cpp src/plugin/GameCursor.cpp ${MUSIC_SOURCES})
+
+# (after add_commonlibsse_plugin: FindZLIB's regexes leave CMAKE_MATCH_* behind, which CommonLib's version parsing
+# would read as the plugin version's fourth number). zlib: the cursor mod's compressed SWF (GameCursor)
+find_package(ZLIB REQUIRED)
 
 target_include_directories(${PROJECT_NAME} PRIVATE src/plugin extern/SKSEMenuFramework extern/hearthhub extern/magelight)
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/plugin/PCH.h)
 target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(${PROJECT_NAME} PRIVATE imgui::imgui d3d11 dxgi ole32 winmm)
+target_link_libraries(${PROJECT_NAME} PRIVATE imgui::imgui ZLIB::ZLIB d3d11 dxgi ole32 winmm windowscodecs)
 
 if (MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /utf-8 /permissive- /Zc:preprocessor)

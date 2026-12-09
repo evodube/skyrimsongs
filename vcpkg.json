@@ -12,6 +12,7 @@
     "spdlog",
     "toml11",
     "xbyak",
+    "zlib",
     { "name": "imgui", "features": ["dx11-binding"] }
   ]
 }

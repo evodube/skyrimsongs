@@ -46,7 +46,9 @@ Menu Framework page), the classic ImGui interface, as before.
   With Magelight UI it's Magelight's page (its UI mode: the game's cursor, the game going on behind it): just type
   to search, Tab or the hotkey closes it too, drag the title or any empty spot to move it (double-click the title
   to put it back), and on a controller the D-pad or left stick moves a selection between its controls, A picks
-  and B goes back to playing.
+  and B goes back to playing. Its cursor is Hearthsworn's: the one the game shows, read from a cursor mod's
+  `Interface\cursormenu.swf` (saved as two pictures under `Data\Magelight\SkyrimSongs\img`), or a drawing of the
+  vanilla one.
   - **Play:** the whole song plays itself on your instrument, perfectly, with no input, at the **Song speed** set
     in the songbook (50-200%, also changes a song already playing) (the note keys rest until
     it ends or Esc stops it); the crowd hears a great bard. Otherwise it's free play.
