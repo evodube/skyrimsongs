@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skyrim Songs - Songbook</title>
+<!-- Skyrim Songs - play the lute and flute in Skyrim. GPL-3.0 (LICENSE.txt).
+     The songbook, drawn by Magelight UI (its UI mode: a cursor, the game going on behind). SkyrimSongs.dll sends
+     window.ssBook(json) with the book and window.ssOpen('1'/'0') as it opens and closes; the page answers with
+     magelight.send('book', {k: what, t, v, x, y}) (src/plugin/Performance.cpp, BookAction). -->
+<link rel="stylesheet" href="../../common/dd.css">
+<link rel="stylesheet" href="songbook.css">
+</head>
+<body>
+<div id="stage">
+	<div id="book" class="dd-page">
+		<header id="top">
+			<h1 class="dd-title" id="title"></h1>
+			<div class="right"><span id="keys"></span><button class="x" id="close" data-ml-sound="cancel"><span class="dd-key">Esc</span></button></div>
+		</header>
+		<section id="instSec">
+			<div class="dd-head" id="hInst"></div>
+			<div class="instrow">
+				<div class="dd-seg" id="insts"></div>
+				<button class="dd-btn" id="free" data-ml-sound="click"></button>
+				<div class="standing" id="standing"></div>
+			</div>
+			<div id="refitRow"></div>
+		</section>
+		<section id="songSec">
+			<div class="dd-head" id="hSongs"><span class="n" id="count"></span></div>
+			<div class="tools">
+				<div class="search"><input class="dd-input" id="search" type="text" spellcheck="false" autocomplete="off"><button id="clear" class="dd-btn sm"></button></div>
+				<div class="sort"><span class="lab" id="sortBy"></span><div class="dd-seg" id="sorts"></div></div>
+			</div>
+			<div class="cols" id="cols"></div>
+			<div class="list" id="list"></div>
+		</section>
+		<section id="setSec">
+			<div class="dd-head" id="hSet"></div>
+			<div class="sliders">
+				<label class="slider"><span class="lab" id="speedLab"></span><input class="dd-range" id="speed" type="range" min="50" max="200" step="5"><b id="speedVal"></b></label>
+				<label class="slider"><span class="lab" id="volLab"></span><input class="dd-range" id="volume" type="range" min="0" max="200" step="5"><b id="volVal"></b></label>
+			</div>
+			<div class="ticks"><button class="dd-check" id="hideHud" data-ml-sound="click"></button><span class="lab" id="hideLab"></span></div>
+			<div class="midi" id="midi"></div>
+		</section>
+		<footer id="foot">
+			<button class="dd-btn main" id="back" data-ml-sound="ok"></button>
+			<button class="dd-btn" id="pause" data-ml-sound="click"></button>
+			<button class="dd-btn danger" id="putAway" data-ml-sound="click"></button>
+		</footer>
+	</div>
+</div>
+<script src="../../common/dd.js"></script>
+<script src="mock.js"></script>
+<script src="songbook.js"></script>
+</body>
+</html>
