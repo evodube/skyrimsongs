@@ -1,0 +1,28 @@
+
+  1>Checking Build System
+  CommonLibSSE.vcxproj -> D:\a\skyrimsongs\skyrimsongs\build\extern\CommonLibSSE-NG\Release\CommonLibSSE.lib
+  Building Custom Rule D:/a/skyrimsongs/skyrimsongs/CMakeLists.txt
+  cmake_pch.cxx
+  main.cpp
+  Config.cpp
+  Overlay.cpp
+  Audio.cpp
+  MidiIn.cpp
+  Performance.cpp
+  Menu.cpp
+  InstrumentHud.cpp
+  Lang.cpp
+  Hub.cpp
+  WebUi.cpp
+  GameCursor.cpp
+  __SkyrimSongsPlugin.cpp
+  Generating Code...
+  Crowd.cpp
+  Judge.cpp
+  Midi.cpp
+  Songs.cpp
+  Synth.cpp
+  Generating Code...
+     Creating library D:/a/skyrimsongs/skyrimsongs/build/Release/SkyrimSongs.lib and object D:/a/skyrimsongs/skyrimsongs/build/Release/SkyrimSongs.exp
+  SkyrimSongs.vcxproj -> D:\a\skyrimsongs\skyrimsongs\build\Release\SkyrimSongs.dll
+  Building Custom Rule D:/a/skyrimsongs/skyrimsongs/CMakeLists.txt

@@ -1,0 +1,20 @@
+Downloading https://github.com/madler/zlib/archive/v1.3.1.tar.gz -> madler-zlib-v1.3.1.tar.gz
+Successfully downloaded madler-zlib-v1.3.1.tar.gz
+-- Extracting source D:/a/skyrimsongs/skyrimsongs/vcpkg/downloads/madler-zlib-v1.3.1.tar.gz
+-- Applying patch 0001-Prevent-invalid-inclusions-when-HAVE_-is-set-to-0.patch
+-- Applying patch 0002-build-static-or-shared-not-both.patch
+-- Applying patch 0003-android-and-mingw-fixes.patch
+-- Using source at D:/a/skyrimsongs/skyrimsongs/vcpkg/buildtrees/zlib/src/v1.3.1-2e5db616bf.clean
+-- Configuring x64-windows-static-md
+-- Building x64-windows-static-md-dbg
+-- Building x64-windows-static-md-rel
+-- Installing: D:/a/skyrimsongs/skyrimsongs/vcpkg/packages/zlib_x64-windows-static-md/share/zlib/vcpkg-cmake-wrapper.cmake
+-- Fixing pkgconfig file: D:/a/skyrimsongs/skyrimsongs/vcpkg/packages/zlib_x64-windows-static-md/lib/pkgconfig/zlib.pc
+Downloading msys2-mingw-w64-x86_64-pkgconf-1~2.5.1-1-any.pkg.tar.zst, trying https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-pkgconf-1~2.5.1-1-any.pkg.tar.zst
+Successfully downloaded msys2-mingw-w64-x86_64-pkgconf-1~2.5.1-1-any.pkg.tar.zst
+Downloading msys2-msys2-runtime-3.6.5-1-x86_64.pkg.tar.zst, trying https://mirror.msys2.org/msys/x86_64/msys2-runtime-3.6.5-1-x86_64.pkg.tar.zst
+Successfully downloaded msys2-msys2-runtime-3.6.5-1-x86_64.pkg.tar.zst
+-- Using msys root at D:/a/skyrimsongs/skyrimsongs/vcpkg/downloads/tools/msys2/3e71d1f8e22ab23f
+-- Fixing pkgconfig file: D:/a/skyrimsongs/skyrimsongs/vcpkg/packages/zlib_x64-windows-static-md/debug/lib/pkgconfig/zlib.pc
+-- Installing: D:/a/skyrimsongs/skyrimsongs/vcpkg/packages/zlib_x64-windows-static-md/share/zlib/copyright
+-- Performing post-build validation
